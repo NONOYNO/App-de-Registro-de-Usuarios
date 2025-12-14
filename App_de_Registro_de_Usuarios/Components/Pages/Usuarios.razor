@@ -1,0 +1,310 @@
+@page "/usuarios"
+@using App_de_Registro_de_Usuarios.Models
+@using App_de_Registro_de_Usuarios.Services
+@inject UsuarioService UsuarioService
+@implements IDisposable
+
+<PageTitle>Usuarios Registrados</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">
+                        Usuarios Registrados
+                    </h3>
+                    <div>
+                        <span class="badge bg-light text-dark fs-6">
+                            Total: @usuarios.Count
+                        </span>
+                        <button class="btn btn-light btn-sm ms-2" @onclick="ActualizarLista" title="Actualizar">
+                            <span class="spinner-border spinner-border-sm @(isLoading ? "" : "d-none")" role="status"></span>
+                            <span class="@(isLoading ? "d-none" : "")">🔄</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (usuarios.Count == 0)
+                    {
+                        <div class="alert alert-info text-center">
+                            <h5>No hay usuarios registrados</h5>
+                            <p class="mb-0">Registra tu primer usuario desde el formulario de registro.</p>
+                            <a href="/register" class="btn btn-primary mt-3">Ir al Registro</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th scope="col">#</th>
+                                        <th scope="col">Nombre</th>
+                                        <th scope="col">Email</th>
+                                        <th scope="col">Fecha de Registro</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var usuario in usuarios)
+                                    {
+                                        <tr>
+                                            <th scope="row">@usuario.Id</th>
+                                            <td>
+                                                <strong>@usuario.Nombre</strong>
+                                            </td>
+                                            <td>
+                                                <a href="mailto:@usuario.Email" class="text-decoration-none">
+                                                    @usuario.Email
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">
+                                                    @usuario.FechaRegistro.ToString("dd/MM/yyyy HH:mm")
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <button class="btn btn-sm btn-outline-info" 
+                                                            @onclick="() => VerDetalle(usuario)" 
+                                                            title="Ver detalles">
+                                                        Ver
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-danger" 
+                                                            @onclick="() => ConfirmarEliminar(usuario)" 
+                                                            title="Eliminar usuario">
+                                                        Eliminar
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (mostrarDetalle && usuarioSeleccionado != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" id="modalDetalle">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title">
+                        Detalles del Usuario
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CerrarDetalle"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-sm-4"><strong>ID:</strong></div>
+                        <div class="col-sm-8">@usuarioSeleccionado.Id</div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-sm-4"><strong>Nombre:</strong></div>
+                        <div class="col-sm-8">@usuarioSeleccionado.Nombre</div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-sm-4"><strong>Email:</strong></div>
+                        <div class="col-sm-8">
+                            <a href="mailto:@usuarioSeleccionado.Email">@usuarioSeleccionado.Email</a>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-sm-4"><strong>Fecha de Registro:</strong></div>
+                        <div class="col-sm-8">
+                            @usuarioSeleccionado.FechaRegistro.ToString("dd/MM/yyyy HH:mm")
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CerrarDetalle">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (mostrarConfirmacionEliminar && usuarioAEliminar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" id="modalConfirmarEliminar">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        ⚠️ Confirmar Eliminación
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CancelarEliminar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <h6 class="alert-heading">¿Estás seguro de que deseas eliminar este usuario?</h6>
+                        <hr>
+                        <p class="mb-2"><strong>Esta acción no se puede deshacer.</strong></p>
+                        <p class="mb-0">
+                            <strong>Usuario:</strong> @usuarioAEliminar.Nombre<br>
+                            <strong>Email:</strong> @usuarioAEliminar.Email
+                        </p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelarEliminar" disabled="@isEliminando">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-danger" @onclick="EliminarUsuario" disabled="@isEliminando">
+                        @if (isEliminando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Eliminando...</span>
+                        }
+                        else
+                        {
+                            <span>Eliminar</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (mostrarMensajeExito)
+{
+    <div class="position-fixed top-0 end-0 p-3" style="z-index: 9999;">
+        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
+            <strong>✓ Usuario eliminado correctamente</strong>
+            <button type="button" class="btn-close" @onclick="CerrarMensajeExito"></button>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Usuario> usuarios = new();
+    private bool mostrarDetalle = false;
+    private Usuario? usuarioSeleccionado;
+    private bool mostrarConfirmacionEliminar = false;
+    private Usuario? usuarioAEliminar;
+    private bool isEliminando = false;
+    private bool mostrarMensajeExito = false;
+    private bool isLoading = false;
+    private System.Threading.Timer? refreshTimer;
+    private System.Threading.Timer? mensajeTimer;
+
+    protected override void OnInitialized()
+    {
+        CargarUsuarios();
+        
+        // Actualizar la lista cada 2 segundos para reflejar cambios
+        refreshTimer = new System.Threading.Timer(_ => {
+            InvokeAsync(() => {
+                CargarUsuarios();
+                StateHasChanged();
+            });
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+    }
+
+    private void CargarUsuarios()
+    {
+        usuarios = UsuarioService.ObtenerTodos();
+    }
+
+    private async Task ActualizarLista()
+    {
+        isLoading = true;
+        StateHasChanged();
+        
+        await Task.Delay(300); // Simular carga
+        
+        CargarUsuarios();
+        isLoading = false;
+        StateHasChanged();
+    }
+
+    private void VerDetalle(Usuario usuario)
+    {
+        usuarioSeleccionado = usuario;
+        mostrarDetalle = true;
+    }
+
+    private void CerrarDetalle()
+    {
+        mostrarDetalle = false;
+        usuarioSeleccionado = null;
+    }
+
+    private void ConfirmarEliminar(Usuario usuario)
+    {
+        usuarioAEliminar = usuario;
+        mostrarConfirmacionEliminar = true;
+    }
+
+    private void CancelarEliminar()
+    {
+        mostrarConfirmacionEliminar = false;
+        usuarioAEliminar = null;
+    }
+
+    private async Task EliminarUsuario()
+    {
+        if (usuarioAEliminar == null) return;
+
+        isEliminando = true;
+        StateHasChanged();
+
+        // Simular un pequeño delay para mejor UX
+        await Task.Delay(500);
+
+        // Eliminar el usuario
+        bool eliminado = UsuarioService.Eliminar(usuarioAEliminar.Id);
+
+        if (eliminado)
+        {
+            // Cerrar el modal de confirmación
+            mostrarConfirmacionEliminar = false;
+            usuarioAEliminar = null;
+
+            // Recargar la lista
+            CargarUsuarios();
+
+            // Mostrar mensaje de éxito
+            mostrarMensajeExito = true;
+            StateHasChanged();
+
+            // Ocultar el mensaje después de 3 segundos
+            mensajeTimer?.Dispose();
+            mensajeTimer = new System.Threading.Timer(_ => {
+                InvokeAsync(() => {
+                    mostrarMensajeExito = false;
+                    StateHasChanged();
+                });
+            }, null, TimeSpan.FromSeconds(3), Timeout.InfiniteTimeSpan);
+        }
+
+        isEliminando = false;
+        StateHasChanged();
+    }
+
+    private void CerrarMensajeExito()
+    {
+        mostrarMensajeExito = false;
+        mensajeTimer?.Dispose();
+    }
+
+    public void Dispose()
+    {
+        refreshTimer?.Dispose();
+        mensajeTimer?.Dispose();
+    }
+}
+

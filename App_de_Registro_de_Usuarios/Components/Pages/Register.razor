@@ -1,0 +1,133 @@
+@page "/register"
+@using App_de_Registro_de_Usuarios.Models
+@using App_de_Registro_de_Usuarios.Services
+@inject UsuarioService UsuarioService
+@inject NavigationManager Navigation
+
+<PageTitle>Registro de Usuario</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="card-title mb-0 text-center">
+                        Registro de Usuario
+                    </h3>
+                </div>
+                <div class="card-body p-4">
+                    <EditForm Model="@usuario" OnValidSubmit="@HandleValidSubmit">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary class="alert alert-danger" />
+
+                        <div class="mb-3">
+                            <label for="nombre" class="form-label">
+                                Nombre <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="nombre" class="form-control" @bind-Value="usuario.Nombre" />
+                            <ValidationMessage For="@(() => usuario.Nombre)" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">
+                                Email <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="email" type="email" class="form-control" @bind-Value="usuario.Email" />
+                            <ValidationMessage For="@(() => usuario.Email)" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="contrasena" class="form-label">
+                                Contraseña <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="contrasena" type="password" class="form-control" @bind-Value="usuario.Contrasena" />
+                            <ValidationMessage For="@(() => usuario.Contrasena)" class="text-danger small" />
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg" disabled="@isSubmitting">
+                                @if (isSubmitting)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                    <span>Registrando...</span>
+                                }
+                                else
+                                {
+                                    <span>Registrar</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (mostrarConfirmacion)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" id="modalConfirmacion">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        ✓ Registro Exitoso
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CerrarConfirmacion"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-success mb-0">
+                        <h6 class="alert-heading">¡Usuario registrado correctamente!</h6>
+                        <hr>
+                        <p class="mb-1"><strong>Nombre:</strong> @usuarioRegistrado.Nombre</p>
+                        <p class="mb-1"><strong>Email:</strong> @usuarioRegistrado.Email</p>
+                        <p class="mb-0"><strong>Fecha de registro:</strong> @usuarioRegistrado.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" @onclick="CerrarConfirmacion">
+                        Aceptar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Usuario usuario = new();
+    private bool mostrarConfirmacion = false;
+    private bool isSubmitting = false;
+    private Usuario usuarioRegistrado = new();
+
+    private async Task HandleValidSubmit()
+    {
+        isSubmitting = true;
+        
+        // Verificar si el email ya existe
+        if (UsuarioService.ExisteEmail(usuario.Email))
+        {
+            // Aquí podrías mostrar un mensaje de error personalizado
+            isSubmitting = false;
+            return;
+        }
+
+        // Simular un pequeño delay para mejor UX
+        await Task.Delay(500);
+
+        // Guardar el usuario
+        usuarioRegistrado = UsuarioService.Guardar(usuario);
+        
+        // Mostrar confirmación
+        mostrarConfirmacion = true;
+        isSubmitting = false;
+    }
+
+    private void CerrarConfirmacion()
+    {
+        mostrarConfirmacion = false;
+        // Limpiar el formulario
+        usuario = new Usuario();
+    }
+}
+
